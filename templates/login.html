@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login | CureByDiet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@300..700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Quicksand', sans-serif; }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(135deg, #1e6b5e 0%, #2c8a7d 50%, #43cea2 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .login-card {
+    background: white;
+    border-radius: 20px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    padding: 3rem 2.5rem;
+    width: 100%;
+    max-width: 420px;
+    animation: fadeIn 0.6s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+  .brand { text-align: center; margin-bottom: 2rem; }
+  .brand h1 { color: #2c8a7d; font-size: 2rem; font-weight: 700; }
+  .brand p { color: #666; margin-top: 0.3rem; font-size: 0.95rem; }
+  h2 { color: #333; font-size: 1.5rem; margin-bottom: 1.5rem; text-align: center; }
+  .form-group { margin-bottom: 1.2rem; }
+  label { display: block; margin-bottom: 0.4rem; font-weight: 600; color: #555; font-size: 0.9rem; }
+  input {
+    width: 100%; padding: 0.85rem 1rem;
+    border: 2px solid #ddd; border-radius: 10px;
+    font-size: 1rem; font-family: 'Quicksand', sans-serif;
+    transition: all 0.3s ease;
+  }
+  input:focus { border-color: #2c8a7d; outline: none; box-shadow: 0 0 0 3px rgba(44,138,125,0.15); }
+  .btn {
+    width: 100%; padding: 0.9rem;
+    background: linear-gradient(135deg, #2c8a7d, #43cea2);
+    color: white; border: none; border-radius: 10px;
+    font-size: 1.05rem; font-weight: 700; cursor: pointer;
+    transition: all 0.3s ease; margin-top: 0.5rem;
+    font-family: 'Quicksand', sans-serif;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(44,138,125,0.3); }
+  .btn:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+  #error-message { color: #e74c3c; font-size: 0.9rem; margin-top: 0.8rem; text-align: center; min-height: 1.2rem; }
+  .register-link { text-align: center; margin-top: 1.5rem; color: #666; font-size: 0.9rem; }
+  .register-link a { color: #2c8a7d; font-weight: 700; text-decoration: none; }
+  .register-link a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+  <div class="login-card">
+    <div class="brand">
+      <h1>❤️ CureByDiet</h1>
+      <p>Your personalized health companion</p>
+    </div>
+    <h2>Welcome Back!</h2>
+    <div id="login-form">
+      <div class="form-group">
+        <label for="username">Email Address</label>
+        <input type="email" id="username" placeholder="Enter your email">
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" placeholder="Enter your password">
+      </div>
+      <button class="btn" id="login-btn" onclick="login()">Login</button>
+      <p id="error-message"></p>
+    </div>
+    <div class="register-link">Don't have an account? <a href="/registration">Register here</a></div>
+  </div>
+
+<script>
+function login() {
+    const usernameInput = document.getElementById('username');
+    const passwordInput = document.getElementById('password');
+    const errorMessage = document.getElementById('error-message');
+    const loginBtn = document.getElementById('login-btn');
+
+    const email = usernameInput.value.trim();
+    const password = passwordInput.value.trim();
+
+    errorMessage.textContent = '';
+
+    if (email === '' || password === '') {
+        errorMessage.textContent = 'Please enter both email and password.';
+        return;
+    }
+
+    loginBtn.disabled = true;
+    loginBtn.textContent = 'Logging in...';
+
+    fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            sessionStorage.setItem('isLoggedIn', 'true');
+            sessionStorage.setItem('username', data.name);
+            window.location.href = '/';
+        } else {
+            errorMessage.textContent = data.message || 'Invalid email or password.';
+            loginBtn.disabled = false;
+            loginBtn.textContent = 'Login';
+        }
+    })
+    .catch(() => {
+        errorMessage.textContent = 'Connection error. Please try again.';
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Login';
+    });
+}
+
+// Allow Enter key
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') login();
+});
+</script>
+</body>
+</html>
