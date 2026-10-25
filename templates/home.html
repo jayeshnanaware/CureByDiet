@@ -38,10 +38,12 @@
         .nav-links {
             display: flex;
             list-style: none;
+            gap: 1.2rem;
+            align-items: center;
         }
 
         .nav-links li {
-            margin-left: 2rem;
+            margin-left: 0;
         }
 
         .nav-links a {
@@ -226,9 +228,14 @@
         <div class="logo">CureByDiet</div>
         <ul class="nav-links">
             <li><a href="/">Home</a></li>
-            <li><a href="#about-section">About Us</a></li>
+            <li><a href="/question">Symptom Checker</a></li>
+            <li><a href="/dietplan">Diet Plans</a></li>
+            <li><a href="/appointment">Appointment</a></li>
+            <li><a href="/article">Articles</a></li>
+            <li><a href="/about">About Us</a></li>
             <li><a href="/help">Help</a></li>
-            <li><a href="/login" onclick="sessionStorage.clear()">Logout</a></li>
+            <li id="nav-user" style="display:none;"><span id="nav-username" style="color:#e0f2f1;"></span></li>
+            <li><a href="/login" id="nav-auth">Login</a></li>
         </ul>
     </nav>
 
@@ -367,6 +374,7 @@
           </div>
       
     </section>
+    </main>
 
     <!-- Footer -->
     <footer id="about-section">
@@ -382,16 +390,19 @@
             </div>
             <div class="footer-section links">
                 <h2>Quick Links</h2>
-                <a href="#">About Us</a>
-                <a href="#">Doctors</a>
-                <a href="#">Appointments</a>
-                <a href="#">Contact Us</a>
+                <a href="#about-section">About Us</a>
+                <a href="/question">Symptom Checker</a>
+                <a href="/appointment">Appointments</a>
+                <a href="/help">Contact Us</a>
             </div>
             <div class="footer-section subscribe">
                 <h2>Subscribe</h2>
                 <p>Get the latest health updates</p>
-                <input type="email" placeholder="Enter your email">
-                <button>Subscribe</button>
+                <form id="subscribe-form">
+                    <input type="email" id="subscribe-email" placeholder="Enter your email" required>
+                    <button type="submit" id="subscribe-btn">Subscribe</button>
+                    <p id="subscribe-msg" style="margin-top:0.6rem;"></p>
+                </form>
             </div>
         </div>
         <div class="footer-bottom">
@@ -400,18 +411,45 @@
     </footer>
 
     <script>
-        // Smooth scrolling for navigation links
+        // Smooth scrolling for in-page navigation links
         document.querySelectorAll('a[href^="#"]').forEach(anchor => {
             anchor.addEventListener('click', function (e) {
+                const href = this.getAttribute('href');
+                if (href.length < 2) return;
+                const target = document.querySelector(href);
+                if (!target) return;
                 e.preventDefault();
-                document.querySelector(this.getAttribute('href')).scrollIntoView({
-                    behavior: 'smooth'
-                });
+                target.scrollIntoView({ behavior: 'smooth' });
             });
         });
 
-        // Animation for feature cards on scroll
-        const featureCards = document.querySelectorAll('.feature-card');
+        // Login / logout state in the nav bar
+        const authLink = document.getElementById('nav-auth');
+        const username = sessionStorage.getItem('username');
+        if (sessionStorage.getItem('isLoggedIn') === 'true') {
+            document.getElementById('nav-user').style.display = '';
+            document.getElementById('nav-username').textContent = 'Hi, ' + (username || 'there');
+            authLink.textContent = 'Logout';
+            authLink.addEventListener('click', function (e) {
+                e.preventDefault();
+                fetch('/api/logout', { method: 'POST' }).finally(() => {
+                    sessionStorage.clear();
+                    window.location.href = '/login';
+                });
+            });
+        }
+
+        // Newsletter subscribe feedback
+        document.getElementById('subscribe-form').addEventListener('submit', function (e) {
+            e.preventDefault();
+            const msg = document.getElementById('subscribe-msg');
+            msg.style.color = '#43cea2';
+            msg.textContent = 'Thanks for subscribing!';
+            this.reset();
+        });
+
+        // Fade-in animation for content blocks on scroll
+        const blocks = document.querySelectorAll('.block');
         
         const observer = new IntersectionObserver((entries) => {
             entries.forEach(entry => {
@@ -422,16 +460,12 @@
             });
         }, { threshold: 0.1 });
 
-        featureCards.forEach(card => {
-            card.style.opacity = '0';
-            card.style.transform = 'translateY(20px)';
-            card.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
-            observer.observe(card);
+        blocks.forEach(block => {
+            block.style.opacity = '0';
+            block.style.transform = 'translateY(20px)';
+            block.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
+            observer.observe(block);
         });
     </script>
-</body>
-
-    
-    </main>
 </body>
 </html>

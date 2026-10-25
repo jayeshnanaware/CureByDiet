@@ -214,11 +214,18 @@
 <body>
 
   <!-- Navigation -->
-  <nav class="top-nav">
-    <span class="brand"><i class="fas fa-heartbeat"></i> CureByDiet</span>
-    <div>
-      <a href="/" style="margin-right:1.5rem"><i class="fas fa-home"></i> Home</a>
-      <a href="/question"><i class="fas fa-stethoscope"></i> Symptom Check</a>
+  <nav class="top-nav" style="background:#2c8a7d;padding:0.9rem 2rem;display:flex;justify-content:space-between;align-items:center;">
+    <a href="/" style="color:white;text-decoration:none;font-size:1.4rem;font-weight:700;display:flex;align-items:center;gap:8px;">
+      <i class="fas fa-heartbeat"></i> CureByDiet
+    </a>
+    <div style="display:flex;gap:1.5rem;align-items:center;flex-wrap:wrap;">
+      <a href="/" style="color:white;text-decoration:none;font-weight:500;font-size:0.95rem;">Home</a>
+      <a href="/question" style="color:white;text-decoration:none;font-weight:500;font-size:0.95rem;">Symptom Checker</a>
+      <a href="/dietplan" style="color:white;text-decoration:none;font-weight:500;font-size:0.95rem;">Diet Plans</a>
+      <a href="/appointment" style="color:white;text-decoration:none;font-weight:700;font-size:0.95rem;border-bottom:2px solid white;padding-bottom:2px;">Appointment</a>
+      <a href="/article" style="color:white;text-decoration:none;font-weight:500;font-size:0.95rem;">Articles</a>
+      <a href="/about" style="color:white;text-decoration:none;font-weight:500;font-size:0.95rem;">About Us</a>
+      <a href="/help" style="color:white;text-decoration:none;font-weight:500;font-size:0.95rem;">Help</a>
     </div>
   </nav>
 
@@ -253,7 +260,7 @@
         <div id="responseMsg"></div>
 
         <div class="view-appointments">
-          <a onclick="toggleAppointments()"><i class="fas fa-list"></i> View My Appointments</a>
+          <a href="#" id="view-appointments" onclick="toggleAppointments(); return false;"><i class="fas fa-list"></i> View My Appointments</a>
         </div>
         <div id="appointmentsList"></div>
       </div>
@@ -264,22 +271,44 @@
     const form = document.getElementById("appointmentForm");
     const submitBtn = document.getElementById("submitBtn");
     const responseMsg = document.getElementById("responseMsg");
+    const emailInput = document.getElementById('apt-email');
 
-    // Set minimum date to today
-    const today = new Date().toISOString().split('T')[0];
+    function escapeHtml(value) {
+      const div = document.createElement('div');
+      div.textContent = value == null ? '' : String(value);
+      return div.innerHTML;
+    }
+
+    // Minimum date = today in the user's local timezone
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     document.getElementById('apt-date').min = today;
+
+    // Prefill from the logged-in user, if any
+    if (sessionStorage.getItem('isLoggedIn') === 'true') {
+      if (sessionStorage.getItem('username')) document.getElementById('apt-name').value = sessionStorage.getItem('username');
+      if (sessionStorage.getItem('email')) emailInput.value = sessionStorage.getItem('email');
+    }
+
+    function currentEmail() {
+      return emailInput.value.trim() || sessionStorage.getItem('email') || '';
+    }
 
     form.addEventListener("submit", function(e) {
       e.preventDefault();
 
       const name = document.getElementById('apt-name').value.trim();
-      const email = document.getElementById('apt-email').value.trim();
+      const email = emailInput.value.trim();
       const phone = document.getElementById('apt-phone').value.trim();
       const date = document.getElementById('apt-date').value;
       const doctor = document.getElementById('apt-doctor').value;
 
       if (!name || !email || !date || !doctor) {
         showMsg('Please fill in all required fields.', false);
+        return;
+      }
+      if (date < today) {
+        showMsg('Please choose today or a future date.', false);
         return;
       }
 
@@ -301,11 +330,14 @@
       .then(res => res.json())
       .then(data => {
         if (data.success) {
-          showMsg('<i class="fas fa-check-circle"></i> ' + data.message + ' (ID: #' + data.id + ')', true);
-          form.reset();
-          document.getElementById('apt-date').min = today;
+          showMsg('<i class="fas fa-check-circle"></i> ' + escapeHtml(data.message) + ' (ID: #' + escapeHtml(data.id) + ')', true);
+          // Keep name/email so the user can view their appointments right away
+          document.getElementById('apt-phone').value = '';
+          document.getElementById('apt-date').value = '';
+          document.getElementById('apt-doctor').value = '';
+          if (aptListVisible) loadAppointments();
         } else {
-          showMsg(data.message || 'Booking failed. Please try again.', false);
+          showMsg(escapeHtml(data.message || 'Booking failed. Please try again.'), false);
         }
         submitBtn.disabled = false;
         submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Book Appointment';
@@ -331,25 +363,36 @@
         aptListVisible = false;
         return;
       }
-
-      list.innerHTML = '<p style="color:#666; font-size:0.9rem;">Loading...</p>';
       list.style.display = 'block';
       aptListVisible = true;
+      loadAppointments();
+    }
 
-      fetch('/api/appointments')
+    function loadAppointments() {
+      const list = document.getElementById('appointmentsList');
+      const email = currentEmail();
+      if (!email) {
+        list.innerHTML = '<h3>My Appointments</h3><p style="color:#666;font-size:0.9rem;">Enter your email address above to see your appointments.</p>';
+        emailInput.focus();
+        return;
+      }
+
+      list.innerHTML = '<p style="color:#666; font-size:0.9rem;">Loading...</p>';
+
+      fetch('/api/appointments?email=' + encodeURIComponent(email))
         .then(res => res.json())
         .then(data => {
           if (data.length === 0) {
-            list.innerHTML = '<h3>My Appointments</h3><p style="color:#666;font-size:0.9rem;">No appointments found.</p>';
+            list.innerHTML = '<h3>My Appointments</h3><p style="color:#666;font-size:0.9rem;">No appointments found for ' + escapeHtml(email) + '.</p>';
           } else {
             let html = '<h3>My Appointments</h3>';
             data.forEach(a => {
               html += `
                 <div class="apt-item">
-                  <strong>${a.fullname}</strong> &mdash; ${a.doctor}<br>
-                  📅 ${a.appointment_date} &nbsp; ✉️ ${a.email}<br>
-                  <span class="apt-status">${a.status}</span>
-                  <span style="float:right; cursor:pointer; color:#dc3545;" onclick="cancelAppointment(${a.id}, this)">
+                  <strong>${escapeHtml(a.fullname)}</strong> &mdash; ${escapeHtml(a.doctor)}<br>
+                  📅 ${escapeHtml(a.appointment_date)} &nbsp; ✉️ ${escapeHtml(a.email)}<br>
+                  <span class="apt-status">${escapeHtml(a.status)}</span>
+                  <span style="float:right; cursor:pointer; color:#dc3545;" onclick="cancelAppointment(${Number(a.id)}, this)">
                     <i class="fas fa-times-circle"></i> Cancel
                   </span>
                 </div>`;
@@ -369,8 +412,12 @@
         .then(data => {
           if (data.success) {
             el.closest('.apt-item').remove();
+            if (!document.querySelector('#appointmentsList .apt-item')) loadAppointments();
+          } else {
+            alert(data.message || 'Could not cancel appointment.');
           }
-        });
+        })
+        .catch(() => alert('Connection error. Please try again.'));
     }
   </script>
 

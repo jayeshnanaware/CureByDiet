@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Diabetes Diet Plan | CureByDiet</title>
+    <title>Diet Plan | CureByDiet</title>
     <style>
         :root {
             --primary: #2c8a7d;
@@ -274,30 +274,44 @@
 </head>
 <body>
     <!-- Nav bar -->
-    <nav style="background:#2c8a7d;padding:0.7rem 2rem;display:flex;justify-content:space-between;align-items:center;">
-      <a href="/" style="color:white;font-size:1.3rem;font-weight:700;text-decoration:none;">CureByDiet</a>
-      <div>
-        <a href="/" style="color:white;text-decoration:none;margin-right:1.5rem;font-size:0.9rem;">Home</a>
-        <a href="/question" style="color:white;text-decoration:none;margin-right:1.5rem;font-size:0.9rem;">Symptom Check</a>
-        <a href="/appointment" style="color:white;text-decoration:none;margin-right:1.5rem;font-size:0.9rem;">Appointment</a>
-        <a href="/help" style="color:white;text-decoration:none;font-size:0.9rem;">Help</a>
+    <nav style="background:#2c8a7d;padding:0.9rem 2rem;display:flex;justify-content:space-between;align-items:center;box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);">
+      <a href="/" style="color:white;font-size:1.4rem;font-weight:700;text-decoration:none;display:flex;align-items:center;gap:8px;">
+        <span style="font-size:1.6rem;">❤️</span> CureByDiet
+      </a>
+      <div style="display:flex;gap:1.5rem;align-items:center;flex-wrap:wrap;">
+        <a href="/" style="color:white;text-decoration:none;font-weight:500;font-size:0.95rem;">Home</a>
+        <a href="/question" style="color:white;text-decoration:none;font-weight:500;font-size:0.95rem;">Symptom Checker</a>
+        <a href="/dietplan" style="color:white;text-decoration:none;font-weight:700;font-size:0.95rem;border-bottom:2px solid white;padding-bottom:2px;">Diet Plans</a>
+        <a href="/appointment" style="color:white;text-decoration:none;font-weight:500;font-size:0.95rem;">Appointment</a>
+        <a href="/article" style="color:white;text-decoration:none;font-weight:500;font-size:0.95rem;">Articles</a>
+        <a href="/about" style="color:white;text-decoration:none;font-weight:500;font-size:0.95rem;">About Us</a>
+        <a href="/help" style="color:white;text-decoration:none;font-weight:500;font-size:0.95rem;">Help</a>
       </div>
     </nav>
 
-    <header>
-        <div class="container">
-            <div class="logo">
-                <i class="fas fa-heartbeat"></i>
-                CureByDiet
-            </div>
-        </div>
-    </header>
-
     <main class="container">
         <section class="hero-section">
-            <h1>Your Personalized Diabetes Diet Plan</h1>
-            <p>Based on your symptoms and health profile, this scientifically-backed diet plan will help manage your blood sugar levels effectively</p>
+            <h1>Your Personalized Diet Plan</h1>
+            <p>Science-backed nutrition guidance to support your health. Complete the symptom checker to get a plan tailored to you.</p>
         </section>
+
+        <!-- Personalized plan from the latest symptom check (filled by script) -->
+        <div class="plan-container" id="personal-plan" style="display:none;">
+            <div class="plan-section" style="animation-delay: 0.1s;">
+                <h3><i class="fas fa-user-md"></i> Based on your latest check: <span id="personal-disease" style="margin-left:6px;"></span></h3>
+                <p>Recommended foods for your condition:</p>
+                <div class="food-items" id="personal-diet"></div>
+                <p style="margin-top:1.2rem;">Lifestyle recommendations:</p>
+                <div class="food-items" id="personal-lifestyle"></div>
+            </div>
+        </div>
+
+        <div class="info-box" id="no-plan-box" style="display:none;">
+            <h4><i class="fas fa-stethoscope"></i> Get your personalized plan</h4>
+            <p>You haven't completed a symptom check yet. <a href="/question" style="color:var(--primary);font-weight:700;">Start the Symptom Checker</a> to receive a diet plan tailored to your condition. Below is a sample plan for diabetes management.</p>
+        </div>
+
+        <h2 style="color:var(--primary);margin:1rem 0;">Sample Plan: Diabetes Management</h2>
 
         <div class="plan-container">
             <div class="plan-section" style="animation-delay: 0.2s;">
@@ -418,6 +432,32 @@
             sections.forEach((section, index) => {
                 section.style.animationDelay = `${index * 0.2 + 0.2}s`;
             });
+
+            // Show the personalized plan from the latest symptom check, if available
+            let prediction = null;
+            try {
+                prediction = JSON.parse(localStorage.getItem('prediction'));
+            } catch (e) {
+                prediction = null;
+            }
+            const fillChips = (containerId, items) => {
+                const container = document.getElementById(containerId);
+                (items || []).forEach(text => {
+                    const chip = document.createElement('span');
+                    chip.className = 'food-item';
+                    chip.textContent = text;
+                    container.appendChild(chip);
+                });
+            };
+            if (prediction && prediction.predictedDisease && prediction.predictedDisease !== 'No match found'
+                && Array.isArray(prediction.dietPlan) && prediction.dietPlan.length) {
+                document.getElementById('personal-disease').textContent = prediction.predictedDisease;
+                fillChips('personal-diet', prediction.dietPlan);
+                fillChips('personal-lifestyle', prediction.lifestyleChanges);
+                document.getElementById('personal-plan').style.display = '';
+            } else {
+                document.getElementById('no-plan-box').style.display = '';
+            }
 
             // Pulse animation for consultation button
             const consultationBtn = document.querySelector('.btn');

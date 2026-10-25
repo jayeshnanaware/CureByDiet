@@ -255,28 +255,86 @@
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-5px); }
+            40%, 80% { transform: translateX(5px); }
+        }
+
+        /* Symptom chips */
+        .symptom-search {
+            width: 100%;
+            padding: 0.8rem 1rem;
+            border: 2px solid #ddd;
+            border-radius: 50px;
+            font-size: 1rem;
+            margin-bottom: 1rem;
+            transition: var(--transition);
+        }
+
+        .symptom-search:focus {
+            border-color: var(--primary-color);
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(44, 138, 125, 0.2);
+        }
+
+        .symptom-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.6rem;
+            max-height: 320px;
+            overflow-y: auto;
+            padding: 0.25rem;
+        }
+
+        .symptom-chip {
+            border: 2px solid #d5e8e5;
+            background: #f3faf9;
+            color: var(--dark-color);
+            padding: 0.45rem 1rem;
+            border-radius: 50px;
+            font-size: 0.92rem;
+            cursor: pointer;
+            transition: var(--transition);
+            user-select: none;
+        }
+
+        .symptom-chip:hover {
+            border-color: var(--primary-color);
+            transform: translateY(-2px);
+        }
+
+        .symptom-chip.selected {
+            background: var(--primary-color);
+            border-color: var(--primary-color);
+            color: white;
+            box-shadow: 0 4px 10px rgba(44, 138, 125, 0.3);
+        }
+
+        .symptom-status {
+            color: #888;
+            font-size: 0.95rem;
+            padding: 0.5rem 0;
+        }
     </style>
 </head>
 <body>
     <!-- Nav bar -->
-    <nav style="background:#2c8a7d;padding:0.7rem 2rem;display:flex;justify-content:space-between;align-items:center;">
-      <a href="/" style="color:white;font-size:1.3rem;font-weight:700;text-decoration:none;">CureByDiet</a>
-      <div>
-        <a href="/" style="color:white;text-decoration:none;margin-right:1.5rem;font-size:0.9rem;">Home</a>
-        <a href="/question" style="color:white;text-decoration:none;margin-right:1.5rem;font-size:0.9rem;">Symptom Check</a>
-        <a href="/appointment" style="color:white;text-decoration:none;margin-right:1.5rem;font-size:0.9rem;">Appointment</a>
-        <a href="/help" style="color:white;text-decoration:none;font-size:0.9rem;">Help</a>
+    <nav style="background:#2c8a7d;padding:0.9rem 2rem;display:flex;justify-content:space-between;align-items:center;box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);">
+      <a href="/" style="color:white;font-size:1.4rem;font-weight:700;text-decoration:none;display:flex;align-items:center;gap:8px;">
+        <span style="font-size:1.6rem;">❤️</span> CureByDiet
+      </a>
+      <div style="display:flex;gap:1.5rem;align-items:center;flex-wrap:wrap;">
+        <a href="/" style="color:white;text-decoration:none;font-weight:500;font-size:0.95rem;">Home</a>
+        <a href="/question" style="color:white;text-decoration:none;font-weight:700;font-size:0.95rem;border-bottom:2px solid white;padding-bottom:2px;">Symptom Checker</a>
+        <a href="/dietplan" style="color:white;text-decoration:none;font-weight:500;font-size:0.95rem;">Diet Plans</a>
+        <a href="/appointment" style="color:white;text-decoration:none;font-weight:500;font-size:0.95rem;">Appointment</a>
+        <a href="/article" style="color:white;text-decoration:none;font-weight:500;font-size:0.95rem;">Articles</a>
+        <a href="/about" style="color:white;text-decoration:none;font-weight:500;font-size:0.95rem;">About Us</a>
+        <a href="/help" style="color:white;text-decoration:none;font-weight:500;font-size:0.95rem;">Help</a>
       </div>
     </nav>
-
-    <header>
-        <div class="container">
-            <div class="logo">
-                <span class="logo-icon">❤️</span>
-                <span>CureByDiet</span>
-            </div>
-        </div>
-    </header>
 
     <main>
         <div class="container">
@@ -286,37 +344,13 @@
                     Select your symptoms from the list below to receive a personalized health analysis
                 </p>
                 
-                <form id="symptomForm">
+                <form id="symptomForm" onsubmit="return false;">
                     <div class="form-group">
-                        <label for="symptoms">Select your symptoms (Hold Ctrl/Cmd to select multiple):</label>
-                        <select id="symptoms" multiple>
-                            <option value="fatigue">Fatigue</option>
-                            <option value="unexplained weight loss">Unexplained Weight Loss</option>
-                            <option value="fever">Fever</option>
-                            <option value="night sweats">Night Sweats</option>
-                            <option value="loss of appetite">Loss of Appetite</option>
-                            <option value="chest pain">Chest Pain</option>
-                            <option value="shortness of breath">Shortness of Breath</option>
-                            <option value="irregular heartbeat">Irregular Heartbeat</option>
-                            <option value="swelling in ankles or legs">Swelling in Ankles or Legs</option>
-                            <option value="persistent cough">Persistent Cough</option>
-                            <option value="wheezing">Wheezing</option>
-                            <option value="difficulty breathing">Difficulty Breathing</option>
-                            <option value="productive cough">Productive Cough</option>
-                            <option value="dry cough">Dry Cough</option>
-                            <option value="nausea">Nausea</option>
-                            <option value="diarrhea">Diarrhea</option>
-                            <option value="constipation">Constipation</option>
-                            <option value="abdominal pain">Abdominal Pain</option>
-                            <option value="frequent urination">Frequent Urination</option>
-                            <option value="painful urination">Painful Urination</option>
-                            <option value="blood in urine">Blood in Urine</option>
-                            <option value="tobacco use">Tobacco Use</option>
-                            <option value="alcohol consumption">Alcohol Consumption</option>
-                            <option value="anxiety">Anxiety</option>
-                            <option value="depression">Depression</option>
-                            <option value="mood swings">Mood Swings</option>
-                        </select>
+                        <label for="symptomSearch">Select your symptoms (click to select / deselect):</label>
+                        <input type="text" id="symptomSearch" class="symptom-search" placeholder="Search symptoms..." autocomplete="off">
+                        <div id="symptoms" class="symptom-grid" role="group" aria-label="Symptoms">
+                            <p class="symptom-status">Loading symptoms...</p>
+                        </div>
                     </div>
 
                     <div id="selectedSymptoms" style="margin-bottom: 1.5rem;"></div>
@@ -343,26 +377,75 @@
     </footer>
 
     <script>
-        // Display selected symptoms
-        document.getElementById('symptoms').addEventListener('change', function() {
-            const selectedOptions = Array.from(this.selectedOptions).map(option => option.text);
+        const selected = new Set();
+        const grid = document.getElementById('symptoms');
+        const searchInput = document.getElementById('symptomSearch');
+
+        function titleCase(text) {
+            return text.replace(/\b\w/g, c => c.toUpperCase());
+        }
+
+        function renderSelected() {
             const selectedContainer = document.getElementById('selectedSymptoms');
-            
-            if (selectedOptions.length > 0) {
-                selectedContainer.innerHTML = `
-                    <strong>Selected Symptoms:</strong> 
-                    <span style="color: #2c8a7d;">${selectedOptions.join(', ')}</span>
-                `;
-            } else {
-                selectedContainer.innerHTML = '';
-            }
+            selectedContainer.innerHTML = '';
+            if (selected.size === 0) return;
+            const strong = document.createElement('strong');
+            strong.textContent = `Selected Symptoms (${selected.size}): `;
+            const span = document.createElement('span');
+            span.style.color = '#2c8a7d';
+            span.textContent = Array.from(selected).map(titleCase).join(', ');
+            selectedContainer.append(strong, span);
+        }
+
+        function buildChips(symptoms) {
+            grid.innerHTML = '';
+            symptoms.forEach(symptom => {
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'symptom-chip';
+                chip.dataset.value = symptom;
+                chip.id = 'symptom-' + symptom.replace(/[^a-z0-9]+/gi, '-');
+                chip.textContent = titleCase(symptom);
+                chip.setAttribute('aria-pressed', 'false');
+                chip.addEventListener('click', () => {
+                    if (selected.has(symptom)) selected.delete(symptom); else selected.add(symptom);
+                    chip.classList.toggle('selected', selected.has(symptom));
+                    chip.setAttribute('aria-pressed', String(selected.has(symptom)));
+                    renderSelected();
+                });
+                grid.appendChild(chip);
+            });
+        }
+
+        // Load symptoms known to the prediction engine so every option can be matched
+        fetch('/api/symptoms')
+            .then(res => {
+                if (!res.ok) throw new Error('Failed to load symptoms');
+                return res.json();
+            })
+            .then(buildChips)
+            .catch(() => {
+                grid.innerHTML = '<p class="symptom-status" style="color:#e74c3c;">Could not load symptoms. Please refresh the page.</p>';
+            });
+
+        // Filter chips by search text
+        searchInput.addEventListener('input', function() {
+            const term = this.value.trim().toLowerCase();
+            grid.querySelectorAll('.symptom-chip').forEach(chip => {
+                chip.style.display = chip.dataset.value.includes(term) ? '' : 'none';
+            });
         });
 
         // Clear selection
         function clearSelection() {
-            const select = document.getElementById('symptoms');
-            Array.from(select.options).forEach(option => option.selected = false);
-            document.getElementById('selectedSymptoms').innerHTML = '';
+            selected.clear();
+            grid.querySelectorAll('.symptom-chip').forEach(chip => {
+                chip.classList.remove('selected');
+                chip.setAttribute('aria-pressed', 'false');
+                chip.style.display = '';
+            });
+            searchInput.value = '';
+            renderSelected();
             
             // Add visual feedback
             const card = document.querySelector('.card');
@@ -373,8 +456,7 @@
 
         // Submit symptoms with enhanced UI feedback
         function submitSymptoms() {
-            const selectedOptions = document.getElementById("symptoms").selectedOptions;
-            const symptoms = Array.from(selectedOptions).map(option => option.value);
+            const symptoms = Array.from(selected);
             
             if (symptoms.length === 0) {
                 alert("Please select at least one symptom to continue.");
@@ -391,11 +473,10 @@
             // Add pulse animation to card
             document.querySelector('.card').classList.add('pulse');
 
-            // Original fetch call (unchanged backend functionality)
             fetch("/predict", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ symptoms: symptoms.join(", ") })
+                body: JSON.stringify({ symptoms: symptoms })
             })
             .then(response => {
                 if (!response.ok) {
@@ -404,7 +485,7 @@
                 return response.json();
             })
             .then(data => {
-                console.log("Prediction Response:", data);
+                data.selectedSymptoms = symptoms;
                 localStorage.setItem("prediction", JSON.stringify(data));
                 
                 // Add success animation before redirect
@@ -431,17 +512,6 @@
                 
                 alert("Failed to submit symptoms. Please try again later.");
             });
-
-            // Add shake animation for errors
-            const style = document.createElement('style');
-            style.innerHTML = `
-                @keyframes shake {
-                    0%, 100% { transform: translateX(0); }
-                    20%, 60% { transform: translateX(-5px); }
-                    40%, 80% { transform: translateX(5px); }
-                }
-            `;
-            document.head.appendChild(style);
         }
 
         // Initialize with fade-in animation

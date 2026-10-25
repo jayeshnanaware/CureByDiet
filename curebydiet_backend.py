@@ -1,11 +1,30 @@
 from flask import Flask, request, jsonify, render_template, session
+from werkzeug.security import generate_password_hash, check_password_hash
 import sqlite3
 import os
 
 app = Flask(__name__, static_folder='static', template_folder='templates')
-app.secret_key = 'curebydiet_secret_key_2024'
+app.secret_key = os.environ.get('CUREBYDIET_SECRET_KEY', 'curebydiet_secret_key_2024')
 
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'health.db')
+
+
+def get_payload():
+    """Return the JSON request body as a dict (empty dict if missing/invalid)."""
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
+
+
+def as_str(value):
+    return str(value).strip() if value is not None else ''
+
+
+def split_list(text):
+    return [s.strip() for s in (text or '').split(',') if s.strip()]
+
+
+def is_password_hash(value):
+    return isinstance(value, str) and value.startswith(('pbkdf2:', 'scrypt:'))
 
 
 # ─────────────────────────────────────────────
@@ -101,6 +120,11 @@ def load_disease_data():
         insert_disease(*disease)
 
 
+# Initialise the database at import time so the app also works with `flask run`
+init_db()
+load_disease_data()
+
+
 # ─────────────────────────────────────────────
 # PAGE ROUTES
 # ─────────────────────────────────────────────
@@ -140,29 +164,36 @@ def help_page():
 def result():
     return render_template('result.html')
 
+@app.route('/about')
+def about():
+    return render_template('about us.html')
+
 
 # ─────────────────────────────────────────────
 # USER AUTH API (CRUD)
 # ─────────────────────────────────────────────
 @app.route('/api/register', methods=['POST'])
 def api_register():
-    data = request.get_json()
-    fullname = data.get('fullname', '').strip()
-    city = data.get('city', '').strip()
-    contactno = data.get('contactno', '').strip()
-    age = data.get('age', '')
-    gender = data.get('gender', '').strip()
-    email = data.get('email', '').strip().lower()
-    password = data.get('password', '').strip()
+    data = get_payload()
+    fullname = as_str(data.get('fullname'))
+    city = as_str(data.get('city'))
+    contactno = as_str(data.get('contactno'))
+    age_raw = as_str(data.get('age'))
+    age = int(age_raw) if age_raw.isdigit() else None
+    gender = as_str(data.get('gender'))
+    email = as_str(data.get('email')).lower()
+    password = as_str(data.get('password'))
 
     if not fullname or not email or not password:
         return jsonify({'success': False, 'message': 'Required fields missing.'}), 400
+    if len(password) < 8:
+        return jsonify({'success': False, 'message': 'Password must be at least 8 characters.'}), 400
 
     conn = get_db()
     try:
         conn.execute(
             'INSERT INTO users (fullname, city, contactno, age, gender, email, password) VALUES (?,?,?,?,?,?,?)',
-            (fullname, city, contactno, age, gender, email, password)
+            (fullname, city, contactno, age, gender, email, generate_password_hash(password))
         )
         conn.commit()
         return jsonify({'success': True, 'message': 'Registration successful!'})
@@ -174,23 +205,36 @@ def api_register():
 
 @app.route('/api/login', methods=['POST'])
 def api_login():
-    data = request.get_json()
-    email = data.get('email', '').strip().lower()
-    password = data.get('password', '').strip()
+    data = get_payload()
+    email = as_str(data.get('email')).lower()
+    password = as_str(data.get('password'))
+
+    if not email or not password:
+        return jsonify({'success': False, 'message': 'Email and password are required.'}), 400
 
     conn = get_db()
-    user = conn.execute(
-        'SELECT * FROM users WHERE email=? AND password=?', (email, password)
-    ).fetchone()
+    user = conn.execute('SELECT * FROM users WHERE email=?', (email,)).fetchone()
+
+    valid = False
+    if user:
+        stored = user['password']
+        if is_password_hash(stored):
+            valid = check_password_hash(stored, password)
+        elif stored == password:
+            # Legacy plaintext password: accept once and upgrade to a hash
+            valid = True
+            conn.execute('UPDATE users SET password=? WHERE id=?',
+                         (generate_password_hash(password), user['id']))
+            conn.commit()
     conn.close()
 
-    if user:
+    if valid:
         session['user_id'] = user['id']
         session['user_email'] = user['email']
         session['user_name'] = user['fullname']
-        return jsonify({'success': True, 'name': user['fullname'], 'message': 'Login successful!'})
-    else:
-        return jsonify({'success': False, 'message': 'Invalid email or password.'}), 401
+        return jsonify({'success': True, 'name': user['fullname'], 'email': user['email'],
+                        'message': 'Login successful!'})
+    return jsonify({'success': False, 'message': 'Invalid email or password.'}), 401
 
 
 @app.route('/api/logout', methods=['POST'])
@@ -209,23 +253,27 @@ def api_get_users():
 
 @app.route('/api/users/<int:user_id>', methods=['PUT'])
 def api_update_user(user_id):
-    data = request.get_json()
+    data = get_payload()
     conn = get_db()
-    conn.execute(
+    cur = conn.execute(
         'UPDATE users SET fullname=?, city=?, contactno=?, age=?, gender=? WHERE id=?',
         (data.get('fullname'), data.get('city'), data.get('contactno'), data.get('age'), data.get('gender'), user_id)
     )
     conn.commit()
     conn.close()
+    if cur.rowcount == 0:
+        return jsonify({'success': False, 'message': 'User not found.'}), 404
     return jsonify({'success': True, 'message': 'User updated.'})
 
 
 @app.route('/api/users/<int:user_id>', methods=['DELETE'])
 def api_delete_user(user_id):
     conn = get_db()
-    conn.execute('DELETE FROM users WHERE id=?', (user_id,))
+    cur = conn.execute('DELETE FROM users WHERE id=?', (user_id,))
     conn.commit()
     conn.close()
+    if cur.rowcount == 0:
+        return jsonify({'success': False, 'message': 'User not found.'}), 404
     return jsonify({'success': True, 'message': 'User deleted.'})
 
 
@@ -234,20 +282,26 @@ def api_delete_user(user_id):
 # ─────────────────────────────────────────────
 @app.route('/api/appointments', methods=['GET'])
 def api_get_appointments():
+    email = as_str(request.args.get('email')).lower()
     conn = get_db()
-    rows = conn.execute('SELECT * FROM appointments ORDER BY created_at DESC').fetchall()
+    if email:
+        rows = conn.execute(
+            'SELECT * FROM appointments WHERE LOWER(email)=? ORDER BY created_at DESC, id DESC', (email,)
+        ).fetchall()
+    else:
+        rows = conn.execute('SELECT * FROM appointments ORDER BY created_at DESC, id DESC').fetchall()
     conn.close()
     return jsonify([dict(r) for r in rows])
 
 
 @app.route('/api/appointments', methods=['POST'])
 def api_book_appointment():
-    data = request.get_json()
-    fullname = data.get('fullname', '').strip()
-    email = data.get('email', '').strip()
-    phone = data.get('phone', '').strip()
-    appointment_date = data.get('appointment_date', '').strip()
-    doctor = data.get('doctor', '').strip()
+    data = get_payload()
+    fullname = as_str(data.get('fullname'))
+    email = as_str(data.get('email')).lower()
+    phone = as_str(data.get('phone'))
+    appointment_date = as_str(data.get('appointment_date'))
+    doctor = as_str(data.get('doctor'))
 
     if not fullname or not email or not appointment_date or not doctor:
         return jsonify({'success': False, 'message': 'Required fields missing.'}), 400
@@ -265,59 +319,84 @@ def api_book_appointment():
 
 @app.route('/api/appointments/<int:apt_id>', methods=['PUT'])
 def api_update_appointment(apt_id):
-    data = request.get_json()
+    data = get_payload()
     conn = get_db()
-    conn.execute(
+    cur = conn.execute(
         'UPDATE appointments SET fullname=?, email=?, phone=?, appointment_date=?, doctor=?, status=? WHERE id=?',
         (data.get('fullname'), data.get('email'), data.get('phone'),
          data.get('appointment_date'), data.get('doctor'), data.get('status', 'Pending'), apt_id)
     )
     conn.commit()
     conn.close()
+    if cur.rowcount == 0:
+        return jsonify({'success': False, 'message': 'Appointment not found.'}), 404
     return jsonify({'success': True, 'message': 'Appointment updated.'})
 
 
 @app.route('/api/appointments/<int:apt_id>', methods=['DELETE'])
 def api_delete_appointment(apt_id):
     conn = get_db()
-    conn.execute('DELETE FROM appointments WHERE id=?', (apt_id,))
+    cur = conn.execute('DELETE FROM appointments WHERE id=?', (apt_id,))
     conn.commit()
     conn.close()
+    if cur.rowcount == 0:
+        return jsonify({'success': False, 'message': 'Appointment not found.'}), 404
     return jsonify({'success': True, 'message': 'Appointment cancelled.'})
 
 
 # ─────────────────────────────────────────────
 # DISEASE PREDICTION
 # ─────────────────────────────────────────────
+@app.route('/api/symptoms', methods=['GET'])
+def api_get_symptoms():
+    """All distinct symptoms known to the prediction engine (drives the symptom checker UI)."""
+    conn = get_db()
+    rows = conn.execute('SELECT symptoms FROM diseases').fetchall()
+    conn.close()
+    symptoms = sorted({s.lower() for r in rows for s in split_list(r['symptoms'])})
+    return jsonify(symptoms)
+
+
 @app.route('/predict', methods=['POST'])
 def predict():
-    data = request.get_json()
-    print("Received symptoms:", data)
-
-    user_symptoms = data.get('symptoms', '').lower()
+    data = get_payload()
+    raw = data.get('symptoms', '')
+    if isinstance(raw, list):
+        selected = {as_str(s).lower() for s in raw if as_str(s)}
+    else:
+        selected = {s.lower() for s in split_list(as_str(raw))}
 
     conn = get_db()
     diseases = conn.execute("SELECT name, symptoms, diet, lifestyle FROM diseases").fetchall()
     conn.close()
 
     best_match = None
-    max_symptom_matches = 0
+    best_score = (0, 0.0)
+    best_matched = []
 
     for disease in diseases:
-        symptom_list = disease['symptoms'].lower().split(', ')
-        match_count = sum(1 for symptom in symptom_list if symptom in user_symptoms)
-        if match_count > max_symptom_matches:
-            max_symptom_matches = match_count
+        symptom_list = [s.lower() for s in split_list(disease['symptoms'])]
+        matched = [s for s in symptom_list if s in selected]
+        if not matched:
+            continue
+        # Rank by number of matching symptoms, then by how much of the disease profile is covered
+        score = (len(matched), len(matched) / len(symptom_list))
+        if score > best_score:
+            best_score = score
             best_match = disease
+            best_matched = matched
 
     if best_match:
         response = {
             "predictedDisease": best_match['name'],
-            "dietPlan": best_match['diet'].split(', '),
-            "lifestyleChanges": best_match['lifestyle'].split(', ')
+            "dietPlan": split_list(best_match['diet']),
+            "lifestyleChanges": split_list(best_match['lifestyle']),
+            "matchedSymptoms": best_matched,
+            "confidence": round(best_score[1] * 100)
         }
     else:
-        response = {"predictedDisease": "No match found", "dietPlan": [], "lifestyleChanges": []}
+        response = {"predictedDisease": "No match found", "dietPlan": [], "lifestyleChanges": [],
+                    "matchedSymptoms": [], "confidence": 0}
 
     return jsonify(response)
 
@@ -335,7 +414,9 @@ def api_get_diseases():
 
 @app.route('/api/diseases', methods=['POST'])
 def api_add_disease():
-    data = request.get_json()
+    data = get_payload()
+    if not as_str(data.get('name')) or not as_str(data.get('symptoms')):
+        return jsonify({'success': False, 'message': 'Name and symptoms are required.'}), 400
     conn = get_db()
     try:
         conn.execute(
@@ -352,27 +433,34 @@ def api_add_disease():
 
 @app.route('/api/diseases/<int:disease_id>', methods=['PUT'])
 def api_update_disease(disease_id):
-    data = request.get_json()
+    data = get_payload()
     conn = get_db()
-    conn.execute(
-        'UPDATE diseases SET name=?, symptoms=?, diet=?, lifestyle=? WHERE id=?',
-        (data.get('name'), data.get('symptoms'), data.get('diet'), data.get('lifestyle'), disease_id)
-    )
-    conn.commit()
-    conn.close()
+    try:
+        cur = conn.execute(
+            'UPDATE diseases SET name=?, symptoms=?, diet=?, lifestyle=? WHERE id=?',
+            (data.get('name'), data.get('symptoms'), data.get('diet'), data.get('lifestyle'), disease_id)
+        )
+        conn.commit()
+    except sqlite3.IntegrityError:
+        return jsonify({'success': False, 'message': 'Another disease already has that name.'}), 409
+    finally:
+        conn.close()
+    if cur.rowcount == 0:
+        return jsonify({'success': False, 'message': 'Disease not found.'}), 404
     return jsonify({'success': True, 'message': 'Disease updated.'})
 
 
 @app.route('/api/diseases/<int:disease_id>', methods=['DELETE'])
 def api_delete_disease(disease_id):
     conn = get_db()
-    conn.execute('DELETE FROM diseases WHERE id=?', (disease_id,))
+    cur = conn.execute('DELETE FROM diseases WHERE id=?', (disease_id,))
     conn.commit()
     conn.close()
+    if cur.rowcount == 0:
+        return jsonify({'success': False, 'message': 'Disease not found.'}), 404
     return jsonify({'success': True, 'message': 'Disease deleted.'})
 
 
 if __name__ == '__main__':
-    init_db()
-    load_disease_data()
-    app.run(debug=True, port=5000)
+    debug = os.environ.get('FLASK_DEBUG', '1') == '1'
+    app.run(debug=debug, port=int(os.environ.get('PORT', 5000)))
